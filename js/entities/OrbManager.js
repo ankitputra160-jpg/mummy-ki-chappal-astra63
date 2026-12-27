@@ -44,10 +44,31 @@ export class OrbManager {
 
       const ring = new THREE.Mesh(
         new THREE.TorusGeometry(0.78, 0.045, 8, 28),
-        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 })
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })
       );
       ring.rotation.x = Math.PI / 3;
       group.add(ring);
+
+      // Crisp Label Sprite above Orb
+      const lc = document.createElement('canvas');
+      lc.width = 160;
+      lc.height = 56;
+      const lctx = lc.getContext('2d');
+      lctx.fillStyle = 'rgba(12, 8, 24, 0.82)';
+      lctx.fillRect(4, 6, 152, 44);
+      lctx.strokeStyle = '#' + cfg.color.toString(16).padStart(6, '0');
+      lctx.lineWidth = 4;
+      lctx.strokeRect(4, 6, 152, 44);
+      lctx.fillStyle = '#ffffff';
+      lctx.font = 'bold 24px Arial, sans-serif';
+      lctx.textAlign = 'center';
+      lctx.fillText(cfg.label, 80, 37);
+      const lTex = new THREE.CanvasTexture(lc);
+      lTex.colorSpace = THREE.SRGBColorSpace;
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: lTex, transparent: true }));
+      sprite.position.y = 1.02;
+      sprite.scale.set(1.35, 0.48, 1);
+      group.add(sprite);
 
       this.scene.add(group);
       this.orbs.push({
@@ -65,13 +86,13 @@ export class OrbManager {
   }
 
   spawnWaveOrbs(count = 3) {
-    const slots = [-4.2, 0, 4.2, -2.1, 2.1];
+    const slots = [-4.4, 4.4, -2.5, 2.5];
     let spawned = 0;
     for (let i = 0; i < this.orbs.length && spawned < count; i++) {
       const orb = this.orbs[i];
       if (!orb.active) {
-        const x = slots[(i + Math.floor(Math.random() * 2)) % slots.length];
-        const z = -2.4 - (spawned % 2) * 0.9;
+        const x = slots[i % slots.length];
+        const z = -2.2 - (spawned % 2) * 0.8;
         orb.active = true;
         orb.basePos.set(x, 1.55, z);
         orb.pos.copy(orb.basePos);

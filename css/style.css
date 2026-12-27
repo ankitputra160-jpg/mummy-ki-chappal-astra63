@@ -76,7 +76,8 @@ html, body {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 8px;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 .hud-group {
@@ -146,14 +147,17 @@ html, body {
 }
 
 .score-pill {
-  border-color: rgba(255, 209, 102, 0.45);
+  border-color: rgba(255, 209, 102, 0.65);
   color: var(--gold);
+  background: linear-gradient(135deg, rgba(25, 16, 46, 0.88), rgba(45, 22, 62, 0.88));
+  box-shadow: 0 4px 16px rgba(255, 209, 102, 0.16);
 }
 
 .hud-btn {
   pointer-events: auto;
-  width: 38px;
-  height: 38px;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
   border-radius: 10px;
   border: 1.5px solid rgba(255, 255, 255, 0.35);
   background: rgba(16, 10, 32, 0.9);

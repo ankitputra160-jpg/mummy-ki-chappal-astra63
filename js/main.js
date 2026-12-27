@@ -365,18 +365,19 @@ class GameApp {
 
     const prevWave = this.wave;
     if (!this.orbs.bossActive) {
-      if (this.runTime < 15) this.wave = 1;
-      else if (this.runTime < 38) this.wave = 2;
-      else if (this.runTime < 68) this.wave = 3;
-      else if (this.runTime < 105 && this.bossesDefeated === 0) this.wave = 4;
+      if (this.runTime < 12) this.wave = 1;
+      else if (this.runTime < 28) this.wave = 2;
+      else if (this.runTime < 52) this.wave = 3;
+      else if (this.runTime < 88 && this.bossesDefeated === 0) this.wave = 4;
       else {
-        this.wave = 5 + Math.floor(Math.max(0, this.runTime - 105) / 25);
+        this.wave = 5 + Math.floor(Math.max(0, this.runTime - 88) / 22);
       }
     }
 
     if (this.wave !== prevWave) {
       if (this.wave === 3) {
         this.world.setUvMode(true);
+        this.engine.setUvBloom(true);
         this.audio.playPowerCut();
         this.audio.setTenseBGM(true);
         this.roasts.showRoast('POWER_CUT', 1.0);
@@ -384,6 +385,7 @@ class GameApp {
       }
       if (this.wave === 4 || (this.wave >= 7 && this.wave % 3 === 1)) {
         this.world.setUvMode(false);
+        this.engine.setUvBloom(false);
         this.orbs.startBoss();
         this.world.setBossVisible(true, 100);
         this.bossBarWrap.classList.remove('hidden');
@@ -532,7 +534,7 @@ class GameApp {
       this.hitstopTimer = CONFIG.JUICE.HITSTOP_DURATION;
       this.slowMoTimer = CONFIG.JUICE.SLOWMO_DURATION;
       this.timeScale = CONFIG.JUICE.SLOWMO_SCALE;
-      this.engine.pulseFov(-3.8);
+      this.engine.triggerMatrixCamera(this.player.pos.x);
       this.engine.addShake(0.32);
     } else {
       this.hitstopTimer = 0.02;
@@ -738,7 +740,7 @@ class GameApp {
 
         while (this.accumulator >= CONFIG.FIXED_DT && substeps < CONFIG.MAX_SUBSTEPS) {
           this._updateWaveProgression(CONFIG.FIXED_DT);
-          this.player.step(CONFIG.FIXED_DT, mv.x, mv.z);
+          this.player.step(CONFIG.FIXED_DT, mv.x, mv.z, this.world.isUvMode);
           this.orbs.update(CONFIG.FIXED_DT, this.elapsed);
           this.particles.update(CONFIG.FIXED_DT);
           this.projectiles.step(CONFIG.FIXED_DT, this.player, {
@@ -766,7 +768,7 @@ class GameApp {
     }
 
     const fanBoost = this.player.feverTimer > 0 || this.orbs.bossActive ? 2.2 : 1.0;
-    this.world.update(rawDt, this.elapsed, fanBoost);
+    this.world.update(rawDt, this.elapsed, fanBoost, this.player.pos);
     this.engine.updateCamera(rawDt, this.player.pos.x, this.state === 'TITLE', this.elapsed);
     this.engine.render();
   }
