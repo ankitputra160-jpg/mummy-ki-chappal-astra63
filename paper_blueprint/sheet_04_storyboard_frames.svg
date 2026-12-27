@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" width="1200" height="760">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#141026"/>
+      <stop offset="100%" stop-color="#090712"/>
+    </linearGradient>
+    <linearGradient id="goldBtn" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffd166"/>
+      <stop offset="100%" stop-color="#f77f00"/>
+    </linearGradient>
+    <linearGradient id="uvRoom" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#080a1f"/>
+      <stop offset="100%" stop-color="#160d33"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="760" fill="url(#bgGrad)"/>
+  <text x="600" y="36" fill="#ffd166" font-family="Arial, sans-serif" font-size="22" font-weight="bold" text-anchor="middle">
+    MUMMY KI CHAPPAL: MATRIX PARRY — STORYBOARD BLUEPRINT (4 KEY FRAMES)
+  </text>
+
+  <!-- PANEL A: TITLE / START SCREEN -->
+  <g transform="translate(30,58)">
+    <rect width="555" height="325" rx="14" fill="#231833" stroke="#ffd166" stroke-width="2.5"/>
+    <text x="16" y="26" fill="#00f5d4" font-family="Arial, sans-serif" font-size="13" font-weight="bold">(A) TITLE &amp; START OVERLAY (LIVE 3D DIORAMA BEHIND)</text>
+    <!-- Mini 3D Room Preview -->
+    <polygon points="80,260 475,260 420,120 135,120" fill="#3a284f" stroke="#6f4e8e" stroke-width="1.5"/>
+    <rect x="200" y="105" width="155" height="45" rx="8" fill="#d97724"/>
+    <circle cx="277" cy="215" r="22" fill="#00d2ff" stroke="#ffd166" stroke-width="3"/>
+    <!-- Start Card -->
+    <rect x="115" y="46" width="325" height="255" rx="12" fill="rgba(12,10,24,0.88)" stroke="#00f5d4" stroke-width="2"/>
+    <text x="277" y="80" fill="#ffd166" font-family="Arial, sans-serif" font-size="20" font-weight="bold" text-anchor="middle">MUMMY KI CHAPPAL</text>
+    <text x="277" y="100" fill="#00f5d4" font-family="Arial, sans-serif" font-size="13" font-weight="bold" text-anchor="middle">MATRIX PARRY • ASTRA 6.3</text>
+    <text x="277" y="128" fill="#ffffff" font-family="Arial, sans-serif" font-size="11" text-anchor="middle">Goal: Parry flying chappals &amp; shatter Distraction Orbs!</text>
+    <rect x="135" y="140" width="285" height="58" rx="8" fill="rgba(255,255,255,0.08)"/>
+    <text x="277" y="159" fill="#ffe699" font-family="Arial, sans-serif" font-size="11" text-anchor="middle">PC: WASD/Arrows Move • Space/L-Click Parry • Shift Dash</text>
+    <text x="277" y="177" fill="#9bf6ff" font-family="Arial, sans-serif" font-size="11" text-anchor="middle">Mobile: Left Stick Move • Right Buttons Parry/Dash</text>
+    <text x="277" y="193" fill="#bdb2ff" font-family="Arial, sans-serif" font-size="10" text-anchor="middle">Compatible: Desktop &amp; Mobile Portrait/Landscape</text>
+    <rect x="187" y="212" width="180" height="44" rx="22" fill="url(#goldBtn)"/>
+    <text x="277" y="239" fill="#140c1c" font-family="Arial, sans-serif" font-size="16" font-weight="bold" text-anchor="middle">START PARRYING!</text>
+    <text x="277" y="280" fill="#aaa" font-family="Arial, sans-serif" font-size="11" text-anchor="middle">Best Score: 14,850 • Audio Unlock on Tap</text>
+  </g>
+
+  <!-- PANEL B: ACTIVE GAMEPLAY + HUD -->
+  <g transform="translate(615,58)">
+    <rect width="555" height="325" rx="14" fill="#2b1d3a" stroke="#00f5d4" stroke-width="2.5"/>
+    <text x="16" y="26" fill="#00f5d4" font-family="Arial, sans-serif" font-size="13" font-weight="bold">(B) ACTIVE GAMEPLAY + HUD (SUBAH KI SAFAI)</text>
+    <!-- Floor & Rug -->
+    <polygon points="55,305 500,305 435,100 120,100" fill="#e8d8be"/>
+    <polygon points="150,265 405,265 375,145 180,145" fill="#b83b3b" stroke="#e8b948" stroke-width="3"/>
+    <!-- Sofa & Mummy -->
+    <rect x="200" y="75" width="155" height="38" rx="7" fill="#d97724"/>
+    <circle cx="277" cy="70" r="14" fill="#ff9f1c"/>
+    <!-- Distraction Orb -->
+    <circle cx="170" cy="145" r="18" fill="#9b5de5" stroke="#00f5d4" stroke-width="2.5"/>
+    <text x="170" y="149" fill="#fff" font-family="Arial, sans-serif" font-size="9" font-weight="bold" text-anchor="middle">WIFI</text>
+    <!-- Telegraph Line + Flying Chappal -->
+    <line x1="277" y1="88" x2="295" y2="215" stroke="#ffd166" stroke-width="2" stroke-dasharray="6,4"/>
+    <ellipse cx="288" cy="160" rx="14" ry="8" fill="#1d9bf0" stroke="#fff" stroke-width="2"/>
+    <!-- Player + Parry Ring -->
+    <circle cx="295" cy="225" r="34" fill="none" stroke="#ffd166" stroke-width="3" stroke-dasharray="5,4"/>
+    <circle cx="295" cy="225" r="16" fill="#00d2ff" stroke="#fff" stroke-width="2"/>
+    <!-- Top HUD -->
+    <rect x="14" y="38" width="135" height="36" rx="8" fill="rgba(10,10,20,0.75)"/>
+    <text x="26" y="54" fill="#ff4d6d" font-family="Arial, sans-serif" font-size="13" font-weight="bold">♥ ♥ ♥</text>
+    <text x="26" y="69" fill="#ffd166" font-family="Arial, sans-serif" font-size="10">FEVER 75%</text>
+    <rect x="415" y="38" width="126" height="36" rx="8" fill="rgba(10,10,20,0.75)"/>
+    <text x="478" y="55" fill="#fff" font-family="Arial, sans-serif" font-size="13" font-weight="bold" text-anchor="middle">4,250 • 6x</text>
+    <text x="478" y="69" fill="#00f5d4" font-family="Arial, sans-serif" font-size="10" text-anchor="middle">WAVE 2 • 🔊 ⏸</text>
+    <!-- Roast Banner -->
+    <rect x="160" y="38" width="235" height="28" rx="14" fill="#ff2a55"/>
+    <text x="277" y="57" fill="#fff" font-family="Arial, sans-serif" font-size="11" font-weight="bold" text-anchor="middle">"MATRIX [BEEP!] SHOT!" +250</text>
+    <!-- Mobile Touch Preview -->
+    <circle cx="75" cy="268" r="32" fill="rgba(255,255,255,0.12)" stroke="#00f5d4" stroke-width="2"/>
+    <circle cx="83" cy="262" r="14" fill="rgba(0,245,212,0.55)"/>
+    <circle cx="490" cy="270" r="28" fill="rgba(255,209,102,0.35)" stroke="#ffd166" stroke-width="2.5"/>
+    <text x="490" y="274" fill="#fff" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">PARRY</text>
+    <circle cx="430" cy="285" r="20" fill="rgba(0,210,255,0.3)" stroke="#00d2ff" stroke-width="2"/>
+    <text x="430" y="289" fill="#fff" font-family="Arial, sans-serif" font-size="9" font-weight="bold" text-anchor="middle">DASH</text>
+  </g>
+
+  <!-- PANEL C: MID-GAME UV TWIST & BOSS FIGHT -->
+  <g transform="translate(30,408)">
+    <rect width="555" height="325" rx="14" fill="url(#uvRoom)" stroke="#ff2a85" stroke-width="2.5"/>
+    <text x="16" y="26" fill="#ff2a85" font-family="Arial, sans-serif" font-size="13" font-weight="bold">(C) UV POWER-CUT TWIST &amp; REPORT CARD BOSS</text>
+    <!-- UV Neon Floor -->
+    <polygon points="55,305 500,305 435,105 120,105" fill="#100c2b" stroke="#00f5d4" stroke-width="1.5"/>
+    <polygon points="150,265 405,265 375,145 180,145" fill="#1b1145" stroke="#ff2a85" stroke-width="2.5"/>
+    <!-- Boss Tablet -->
+    <rect x="202" y="54" width="150" height="62" rx="8" fill="#1f1438" stroke="#ffd166" stroke-width="3"/>
+    <text x="277" y="76" fill="#ff2a55" font-family="Arial, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">REPORT CARD: 34%</text>
+    <text x="277" y="92" fill="#ffd166" font-family="Arial, sans-serif" font-size="9" text-anchor="middle">SHARMA JI GOT 99.8%!</text>
+    <rect x="217" y="100" width="120" height="8" rx="4" fill="#333"/>
+    <rect x="217" y="100" width="76" height="8" rx="4" fill="#ff2a55"/>
+    <!-- Red F-Stamp Unblockable Zone -->
+    <circle cx="215" cy="215" r="32" fill="rgba(255,42,85,0.28)" stroke="#ff2a55" stroke-width="3"/>
+    <text x="215" y="220" fill="#ff99ac" font-family="Arial, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">DODGE! F-</text>
+    <!-- Neon Golden Chappal Deflect -->
+    <line x1="335" y1="220" x2="290" y2="118" stroke="#b5ff00" stroke-width="3"/>
+    <circle cx="335" cy="220" r="18" fill="#00f5d4" stroke="#fff" stroke-width="2"/>
+    <rect x="140" y="34" width="275" height="16" rx="8" fill="#9b5de5"/>
+    <text x="277" y="46" fill="#fff" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">⚡ LIGHT CHALI GAYI! 2X UV SCORE ACTIVE ⚡</text>
+  </g>
+
+  <!-- PANEL D: GAME OVER & INSTANT PLAY AGAIN -->
+  <g transform="translate(615,408)">
+    <rect width="555" height="325" rx="14" fill="#1b122b" stroke="#ffd166" stroke-width="2.5"/>
+    <text x="16" y="26" fill="#ffd166" font-family="Arial, sans-serif" font-size="13" font-weight="bold">(D) GAME OVER + STATS + INSTANT PLAY AGAIN</text>
+    <rect x="82" y="44" width="390" height="260" rx="14" fill="rgba(12,9,22,0.94)" stroke="#ff2a55" stroke-width="2.5"/>
+    <text x="277" y="78" fill="#ff2a55" font-family="Arial, sans-serif" font-size="22" font-weight="bold" text-anchor="middle">KAAM KHATAM! [BEEP!]</text>
+    <text x="277" y="99" fill="#ffe699" font-family="Arial, sans-serif" font-size="11" text-anchor="middle">"Chappal dodge nahi hua, Mumbai kaise jayega?"</text>
+    <rect x="115" y="114" width="325" height="106" rx="10" fill="rgba(255,255,255,0.06)"/>
+    <text x="277" y="140" fill="#00f5d4" font-family="Arial, sans-serif" font-size="22" font-weight="bold" text-anchor="middle">SCORE: 18,450</text>
+    <text x="277" y="164" fill="#ffd166" font-family="Arial, sans-serif" font-size="13" text-anchor="middle">BEST: 18,450 (NEW RECORD!) • RANK: PARRY NINJA</text>
+    <text x="277" y="188" fill="#ddd" font-family="Arial, sans-serif" font-size="12" text-anchor="middle">Parries: 34  |  Max Combo: 9x  |  Orbs Shattered: 11</text>
+    <text x="277" y="208" fill="#9bf6ff" font-family="Arial, sans-serif" font-size="11" text-anchor="middle">Bosses Defeated: 1</text>
+    <rect x="167" y="236" width="220" height="48" rx="24" fill="url(#goldBtn)"/>
+    <text x="277" y="266" fill="#140c1c" font-family="Arial, sans-serif" font-size="16" font-weight="bold" text-anchor="middle">EK AUR ROUND! (PLAY AGAIN)</text>
+  </g>
+</svg>
