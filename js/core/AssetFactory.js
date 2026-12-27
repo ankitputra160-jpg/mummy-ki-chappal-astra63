@@ -232,10 +232,29 @@ export const AssetFactory = {
     ctx.fillStyle = '#2b1d3a';
     ctx.font = 'bold 14px Arial, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('SANSKAARI FAMILY ❤️', 128, 174);
+    ctx.fillText('FAMILY PORTRAIT', 128, 174);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
+  },
+
+  /**
+   * Sculpted Metallic Indian Steel Thali via LatheGeometry
+   */
+  createSteelThaliGeometry() {
+    const pts = [
+      new THREE.Vector2(0.001, -0.02),
+      new THREE.Vector2(0.28, -0.02),
+      new THREE.Vector2(0.36, 0.04),
+      new THREE.Vector2(0.42, 0.06),
+      new THREE.Vector2(0.43, 0.08),
+      new THREE.Vector2(0.35, 0.065),
+      new THREE.Vector2(0.27, 0.005),
+      new THREE.Vector2(0.001, 0.005),
+    ];
+    const geo = new THREE.LatheGeometry(pts, 24);
+    geo.rotateX(Math.PI / 2); // face forward as a handheld shield/plate
+    return geo;
   },
 
   /**

@@ -198,16 +198,39 @@ export class AudioManager {
   }
 
   playParryHit(isPerfect) {
+    const t = this.ctx?.currentTime ?? 0;
     if (isPerfect) {
-      // Matrix Bass Drop + Harmonic Shimmer
-      this._synthTone(165, 46, 0.28, 'sine', 0.34);
-      this._synthTone(880, 1320, 0.16, 'triangle', 0.22);
-      this._synthNoise(0.07, 2400, 0.2);
+      // Sharp Metallic "TANN!" Steel Thali Clang + Matrix Sub Drop
+      this._synthTone(1180, 1140, 0.28, 'triangle', 0.24, t);
+      this._synthTone(1920, 1860, 0.24, 'sine', 0.20, t);
+      this._synthTone(2780, 2650, 0.16, 'sine', 0.12, t);
+      this._synthTone(165, 46, 0.26, 'sine', 0.30, t);
+      this._synthNoise(0.05, 3200, 0.22, t);
     } else {
-      // Crisp Chappal Thwack
-      this._synthTone(520, 180, 0.1, 'triangle', 0.24);
-      this._synthNoise(0.06, 1500, 0.16);
+      // Crisp Steel Thali "TANN!"
+      this._synthTone(1040, 990, 0.16, 'triangle', 0.22, t);
+      this._synthTone(1690, 1620, 0.14, 'sine', 0.16, t);
+      this._synthNoise(0.04, 2400, 0.16, t);
     }
+  }
+
+  playJump() {
+    this._synthTone(240, 560, 0.12, 'sine', 0.14);
+  }
+
+  playSuperSmash() {
+    const t = this.ctx?.currentTime ?? 0;
+    this._synthTone(180, 42, 0.45, 'sine', 0.36, t);
+    this._synthTone(980, 940, 0.42, 'triangle', 0.26, t);
+    this._synthTone(1560, 1520, 0.38, 'sine', 0.22, t);
+    this._synthNoise(0.14, 2600, 0.25, t);
+  }
+
+  playVictory() {
+    const t = this.ctx?.currentTime ?? 0;
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, idx) => {
+      this._synthTone(f, f, 0.22, 'triangle', 0.22, t + idx * 0.085);
+    });
   }
 
   playOrbShatter() {

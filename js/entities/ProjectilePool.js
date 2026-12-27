@@ -2,22 +2,21 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { AssetFactory } from '../core/AssetFactory.js';
 
-const POOL_SIZE = 40;
-const HAZARD_POOL_SIZE = 8;
-const TRAIL_SEGMENTS = 12;
+const POOL_SIZE = 32;
+const TRAIL_SEGMENTS = 10;
 
 /**
- * Pre-allocated Pool of Sculpted 3D Projectiles (Contoured Hawai Chappal, Turned Belan,
- * 3-Tier Steel Tiffin, Golden Boss Chappal) + 3D Ribbon Motion Trails + Floor F-Stamp Hazards.
+ * Color-Coded Threat Pool (Zero-GC Hot Loop):
+ * - CYAN Air Projectiles ('chappal', 'tiffin'): Thali Parryable!
+ * - RED Low Floor Sweep ('sweep'): Unparryable rolling Belan sweep — MUST JUMP!
+ * - GOLD Boss Volley ('golden'): Thali Parryable + charges Super Smash!
  */
 export class ProjectilePool {
   constructor(scene) {
     this.scene = scene;
     this.items = [];
-    this.hazards = [];
     this._tmpVec = new THREE.Vector3();
 
-    // Shared sculpted geometries & PBR textures (created once, zero runtime allocation)
     this.soleGeo = AssetFactory.createChappalSoleGeometry();
     this.strapGeos = AssetFactory.createChappalStrapGeometries();
     this.belanGeo = AssetFactory.createBelanGeometry();
@@ -31,26 +30,25 @@ export class ProjectilePool {
       new THREE.Vector3(0.34, 0.45, 0),
       new THREE.Vector3(0.33, 0.10, 0),
     ]);
-    this.tiffinHandleGeo = new THREE.TubeGeometry(handleCurve, 14, 0.025, 8, false);
+    this.tiffinHandleGeo = new THREE.TubeGeometry(handleCurve, 12, 0.025, 6, false);
 
     this._initProjectiles();
-    this._initHazards();
   }
 
   _buildChappalMesh(isGold) {
     const g = new THREE.Group();
     const soleMat = new THREE.MeshStandardMaterial({
-      color: isGold ? 0xffd166 : 0x1d9bf0,
-      roughness: isGold ? 0.22 : 0.42,
-      metalness: isGold ? 0.85 : 0.08,
-      emissive: isGold ? 0xff8800 : 0x0055aa,
-      emissiveIntensity: isGold ? 0.65 : 0.3,
+      color: isGold ? 0xffd166 : 0x00b4ff,
+      roughness: isGold ? 0.22 : 0.4,
+      metalness: isGold ? 0.85 : 0.1,
+      emissive: isGold ? 0xff9f1c : 0x00f0ff,
+      emissiveIntensity: isGold ? 0.75 : 0.42,
     });
     const strapMat = new THREE.MeshStandardMaterial({
-      color: isGold ? 0xff2a85 : 0xffffff,
-      roughness: 0.35,
-      emissive: isGold ? 0xff2a85 : 0x00f5d4,
-      emissiveIntensity: isGold ? 0.65 : 0.22,
+      color: isGold ? 0xffffff : 0xeafaff,
+      roughness: 0.3,
+      emissive: isGold ? 0xffd166 : 0x00f0ff,
+      emissiveIntensity: 0.5,
     });
 
     const sole = new THREE.Mesh(this.soleGeo, soleMat);
@@ -61,44 +59,7 @@ export class ProjectilePool {
     for (const geo of this.strapGeos) {
       const strap = new THREE.Mesh(geo, strapMat);
       strap.scale.setScalar(1.08);
-      strap.castShadow = true;
       g.add(strap);
-    }
-
-    // Contrasting footbed trim stripe
-    const footbed = new THREE.Mesh(
-      new THREE.BoxGeometry(0.30, 0.02, 0.68),
-      new THREE.MeshStandardMaterial({ color: isGold ? 0xfff3b0 : 0xeaf6ff, roughness: 0.5 })
-    );
-    footbed.position.y = 0.055;
-    g.add(footbed);
-    return g;
-  }
-
-  _buildBelanMesh() {
-    const g = new THREE.Group();
-    const woodMat = new THREE.MeshStandardMaterial({
-      map: this.woodTex,
-      roughness: 0.48,
-      metalness: 0.05,
-      emissive: 0x3b1f00,
-      emissiveIntensity: 0.22,
-    });
-    const capMat = new THREE.MeshStandardMaterial({
-      color: 0xef233c,
-      roughness: 0.35,
-      emissive: 0x660015,
-      emissiveIntensity: 0.35,
-    });
-
-    const body = new THREE.Mesh(this.belanGeo, woodMat);
-    body.castShadow = true;
-    g.add(body);
-
-    for (const s of [-1, 1]) {
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 10), capMat);
-      cap.position.x = s * 0.61;
-      g.add(cap);
     }
     return g;
   }
@@ -106,26 +67,39 @@ export class ProjectilePool {
   _buildTiffinMesh() {
     const g = new THREE.Group();
     const steelMat = new THREE.MeshStandardMaterial({
-      color: 0xe6eef6,
+      color: 0xeef5fc,
       metalness: 0.92,
       roughness: 0.14,
-      emissive: 0xffa200,
-      emissiveIntensity: 0.18,
+      emissive: 0x00f0ff,
+      emissiveIntensity: 0.25,
     });
     const body = new THREE.Mesh(this.tiffinGeo, steelMat);
     body.castShadow = true;
-    g.add(body);
-
     const handle = new THREE.Mesh(this.tiffinHandleGeo, steelMat);
-    handle.castShadow = true;
-    g.add(handle);
+    g.add(body, handle);
+    return g;
+  }
 
-    const latchMat = new THREE.MeshStandardMaterial({ color: 0xffd166, metalness: 0.7, roughness: 0.25 });
-    for (const s of [-1, 1]) {
-      const latch = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.46, 0.08), latchMat);
-      latch.position.set(s * 0.32, 0.02, 0);
-      g.add(latch);
-    }
+  _buildSweepMesh() {
+    // Wide glowing RED low floor sweep (Rolling Belan + Crimson Hazard Beam)
+    const g = new THREE.Group();
+    const belanMat = new THREE.MeshStandardMaterial({
+      map: this.woodTex,
+      color: 0xff4d6d,
+      emissive: 0xff2a55,
+      emissiveIntensity: 0.95,
+      roughness: 0.35,
+    });
+    const belan = new THREE.Mesh(this.belanGeo, belanMat);
+    belan.scale.set(2.4, 1.3, 1.3);
+    belan.castShadow = true;
+
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.10, 0.10, 3.6, 10),
+      new THREE.MeshBasicMaterial({ color: CONFIG.COLORS.DANGER_RED, transparent: true, opacity: 0.78 })
+    );
+    beam.rotation.z = Math.PI / 2;
+    g.add(belan, beam);
     return g;
   }
 
@@ -146,7 +120,7 @@ export class ProjectilePool {
     geo.setIndex(indices);
 
     const mat = new THREE.MeshBasicMaterial({
-      color: 0x00f5d4,
+      color: 0x00f0ff,
       transparent: true,
       opacity: 0.55,
       side: THREE.DoubleSide,
@@ -173,9 +147,10 @@ export class ProjectilePool {
     tr.history[0].copy(p.pos);
 
     const posArr = tr.positions;
+    const baseHalfW = p.type === 'sweep' ? 0.55 : 0.22;
     for (let i = 0; i < TRAIL_SEGMENTS; i++) {
       const pt = tr.history[i];
-      const halfW = (1 - i / (TRAIL_SEGMENTS - 1)) * 0.24;
+      const halfW = (1 - i / (TRAIL_SEGMENTS - 1)) * baseHalfW;
       const idx = i * 6;
       posArr[idx] = pt.x - halfW;
       posArr[idx + 1] = pt.y;
@@ -195,17 +170,12 @@ export class ProjectilePool {
 
       const chappalMesh = this._buildChappalMesh(false);
       const goldMesh = this._buildChappalMesh(true);
-      const belanMesh = this._buildBelanMesh();
       const tiffinMesh = this._buildTiffinMesh();
-      root.add(chappalMesh, goldMesh, belanMesh, tiffinMesh);
+      const sweepMesh = this._buildSweepMesh();
+      root.add(chappalMesh, goldMesh, tiffinMesh, sweepMesh);
 
-      const auraMat = new THREE.MeshBasicMaterial({ color: 0x00f5d4, transparent: true, opacity: 0.65 });
-      const aura = new THREE.Mesh(new THREE.RingGeometry(0.40, 0.52, 22), auraMat);
-      aura.rotation.x = -Math.PI / 2;
-      root.add(aura);
-
-      const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false });
-      const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.48, 16), shadowMat);
+      const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.34, depthWrite: false });
+      const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.45, 14), shadowMat);
       shadow.rotation.x = -Math.PI / 2;
       shadow.visible = false;
 
@@ -215,16 +185,14 @@ export class ProjectilePool {
       this.items.push({
         active: false,
         state: 'INCOMING',
-        type: 'chappal',
+        type: 'chappal', // chappal | tiffin | golden | sweep
         pos: new THREE.Vector3(),
         vel: new THREE.Vector3(),
         radius: 0.48,
         bounced: false,
         age: 0,
         root,
-        meshes: { chappal: chappalMesh, golden: goldMesh, belan: belanMesh, tiffin: tiffinMesh },
-        aura,
-        auraMat,
+        meshes: { chappal: chappalMesh, golden: goldMesh, tiffin: tiffinMesh, sweep: sweepMesh },
         shadow,
         shadowMat,
         trail,
@@ -232,62 +200,7 @@ export class ProjectilePool {
     }
   }
 
-  _initHazards() {
-    for (let i = 0; i < HAZARD_POOL_SIZE; i++) {
-      const group = new THREE.Group();
-      group.visible = false;
-
-      const outer = new THREE.Mesh(
-        new THREE.RingGeometry(1.52, 1.74, 32),
-        new THREE.MeshBasicMaterial({ color: CONFIG.COLORS.DANGER_RED, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
-      );
-      outer.rotation.x = -Math.PI / 2;
-      outer.position.y = 0.04;
-
-      const fillMat = new THREE.MeshBasicMaterial({
-        color: CONFIG.COLORS.DANGER_RED,
-        transparent: true,
-        opacity: 0.25,
-        side: THREE.DoubleSide,
-      });
-      const fill = new THREE.Mesh(new THREE.CircleGeometry(1.52, 32), fillMat);
-      fill.rotation.x = -Math.PI / 2;
-      fill.position.y = 0.035;
-      fill.scale.setScalar(0.05);
-
-      const stampBlock = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.75, 0.85, 0.45, 18),
-        new THREE.MeshStandardMaterial({
-          color: 0xff2a55,
-          emissive: 0xff0033,
-          emissiveIntensity: 0.85,
-          roughness: 0.25,
-        })
-      );
-      stampBlock.position.y = 6.5;
-      stampBlock.visible = false;
-
-      group.add(outer, fill, stampBlock);
-      this.scene.add(group);
-
-      this.hazards.push({
-        active: false,
-        x: 0,
-        z: 0,
-        radius: 1.65,
-        timer: 0,
-        duration: 1.15,
-        detonated: false,
-        postTimer: 0,
-        group,
-        fill,
-        fillMat,
-        stampBlock,
-      });
-    }
-  }
-
-  spawnProjectile(type, startPos, targetPos, speed, isUvMode = false) {
+  spawnProjectile(type, startPos, targetPos, speed) {
     const p = this.items.find((it) => !it.active);
     if (!p) return null;
 
@@ -298,19 +211,26 @@ export class ProjectilePool {
     p.bounced = false;
     p.age = 0;
 
-    this._tmpVec.subVectors(targetPos, startPos);
-    const dist = Math.max(0.1, this._tmpVec.length());
-    const travelTime = dist / speed;
-
-    if (type === 'tiffin') {
-      p.vel.x = this._tmpVec.x / travelTime;
-      p.vel.z = this._tmpVec.z / travelTime;
-      p.vel.y = (targetPos.y - startPos.y + 0.5 * 22 * travelTime * travelTime) / travelTime;
-      p.radius = 0.55;
-    } else {
-      this._tmpVec.normalize().multiplyScalar(speed);
+    if (type === 'sweep') {
+      // Floor-level unparryable sweep rushing along Z toward player
+      p.pos.y = 0.32;
+      this._tmpVec.set(targetPos.x - startPos.x, 0, targetPos.z - startPos.z).normalize().multiplyScalar(speed);
       p.vel.copy(this._tmpVec);
-      p.radius = type === 'belan' ? 0.52 : 0.48;
+      p.radius = 0.46;
+    } else {
+      this._tmpVec.subVectors(targetPos, startPos);
+      const dist = Math.max(0.1, this._tmpVec.length());
+      const travelTime = dist / speed;
+      if (type === 'tiffin') {
+        p.vel.x = this._tmpVec.x / travelTime;
+        p.vel.z = this._tmpVec.z / travelTime;
+        p.vel.y = (targetPos.y - startPos.y + 0.5 * 22 * travelTime * travelTime) / travelTime;
+        p.radius = 0.54;
+      } else {
+        this._tmpVec.normalize().multiplyScalar(speed);
+        p.vel.copy(this._tmpVec);
+        p.radius = 0.48;
+      }
     }
 
     for (const k of Object.keys(p.meshes)) {
@@ -318,55 +238,33 @@ export class ProjectilePool {
     }
 
     const col =
-      type === 'golden'
+      type === 'sweep'
+        ? CONFIG.COLORS.DANGER_RED
+        : type === 'golden'
         ? CONFIG.COLORS.GOLD
-        : isUvMode
-        ? CONFIG.COLORS.MAGENTA
         : CONFIG.COLORS.CYAN;
-    p.auraMat.color.setHex(col);
     p.trail.mat.color.setHex(col);
-    p.trail.mat.opacity = isUvMode ? 0.72 : 0.48;
+    p.trail.mat.opacity = type === 'sweep' ? 0.65 : 0.48;
 
     for (let i = 0; i < TRAIL_SEGMENTS; i++) {
-      p.trail.history[i].copy(startPos);
+      p.trail.history[i].copy(p.pos);
     }
     p.trail.mesh.visible = true;
 
     p.root.position.copy(p.pos);
+    p.root.rotation.set(0, 0, 0);
     p.root.visible = true;
     p.shadow.visible = true;
     return p;
   }
 
-  spawnHazard(x, z, duration = 1.15) {
-    const h = this.hazards.find((it) => !it.active);
-    if (!h) return null;
-    h.active = true;
-    h.x = x;
-    h.z = z;
-    h.timer = 0;
-    h.duration = duration;
-    h.detonated = false;
-    h.postTimer = 0;
-    h.group.position.set(x, 0, z);
-    h.group.visible = true;
-    h.fill.scale.setScalar(0.05);
-    h.fillMat.opacity = 0.25;
-    h.stampBlock.position.y = 6.5;
-    h.stampBlock.visible = false;
-    return h;
-  }
-
-  deflectProjectile(p, targetPos, isPerfect) {
+  deflectAlongDir(p, dirVec, isPerfect) {
     p.state = 'DEFLECTED';
-    const speed = isPerfect ? 26 : 20;
-    this._tmpVec.subVectors(targetPos, p.pos).normalize().multiplyScalar(speed);
-    p.vel.copy(this._tmpVec);
-    const col = isPerfect ? CONFIG.COLORS.ACID_LIME : CONFIG.COLORS.GOLD;
-    p.auraMat.color.setHex(col);
-    p.auraMat.opacity = 0.95;
+    const speed = isPerfect ? 26 : 21;
+    p.vel.copy(dirVec).normalize().multiplyScalar(speed);
+    const col = isPerfect ? CONFIG.COLORS.LIME : CONFIG.COLORS.GOLD;
     p.trail.mat.color.setHex(col);
-    p.trail.mat.opacity = 0.85;
+    p.trail.mat.opacity = 0.88;
   }
 
   deactivate(p) {
@@ -377,8 +275,8 @@ export class ProjectilePool {
   }
 
   step(dt, player, callbacks) {
-    const parryRadius = player.getParryRadius();
     const parryActive = player.isParryActive();
+    const parryRadius = CONFIG.PLAYER.PARRY_RADIUS;
 
     for (let i = 0; i < this.items.length; i++) {
       const p = this.items[i];
@@ -395,7 +293,7 @@ export class ProjectilePool {
         p.pos.y = 0.35;
         if (!p.bounced) {
           p.bounced = true;
-          p.vel.y = 6.5;
+          p.vel.y = 6.2;
           callbacks.onBounce?.(p.pos);
         } else {
           p.vel.y = 0;
@@ -403,15 +301,19 @@ export class ProjectilePool {
       }
 
       p.root.position.copy(p.pos);
-      p.root.rotation.y += dt * (p.state === 'DEFLECTED' ? 22 : 12);
-      p.root.rotation.x += dt * (p.type === 'belan' ? 14 : 6);
+      if (p.type === 'sweep') {
+        p.root.rotation.x += dt * 16; // spinning rolling belan sweep
+      } else {
+        p.root.rotation.y += dt * (p.state === 'DEFLECTED' ? 22 : 12);
+        p.root.rotation.x += dt * 5;
+      }
       this._updateTrail(p);
 
       const h = Math.max(0, p.pos.y);
       p.shadow.position.set(p.pos.x, 0.025, p.pos.z);
       const sc = Math.max(0.28, 1 - h * 0.14);
       p.shadow.scale.setScalar(sc);
-      p.shadowMat.opacity = Math.max(0.1, 0.38 * sc);
+      p.shadowMat.opacity = Math.max(0.1, 0.34 * sc);
 
       if (
         p.pos.z > 8.5 ||
@@ -427,15 +329,28 @@ export class ProjectilePool {
       if (p.state === 'INCOMING') {
         const dx = p.pos.x - player.pos.x;
         const dz = p.pos.z - player.pos.z;
-        const distXZ = Math.hypot(dx, dz);
 
-        if (parryActive && distXZ <= parryRadius + p.radius && p.pos.y <= 2.6) {
-          const isPerfect = player.isPerfectWindow() || player.feverTimer > 0;
+        if (p.type === 'sweep') {
+          // Wide horizontal sweep bar: UNPARRYABLE! Must JUMP (player.pos.y >= 0.72) or Dash!
+          if (Math.abs(dx) <= 1.85 && Math.abs(dz) <= 0.58 && player.pos.y < 0.72) {
+            if (player.takeDamage()) {
+              callbacks.onPlayerHit?.(p);
+            }
+            this.deactivate(p);
+          }
+          continue;
+        }
+
+        const distXZ = Math.hypot(dx, dz);
+        const dy = Math.abs(p.pos.y - (player.pos.y + 1.0));
+
+        if (parryActive && distXZ <= parryRadius + p.radius && dy <= 1.65) {
+          const isPerfect = player.isPerfectWindow();
           callbacks.onParryProjectile?.(p, isPerfect);
           continue;
         }
 
-        if (distXZ <= CONFIG.PLAYER.RADIUS + p.radius * 0.75 && p.pos.y <= 1.85) {
+        if (distXZ <= CONFIG.PLAYER.RADIUS + p.radius * 0.7 && dy <= 1.05) {
           if (player.takeDamage()) {
             callbacks.onPlayerHit?.(p);
           }
@@ -445,49 +360,11 @@ export class ProjectilePool {
         callbacks.onDeflectedFlight?.(p, this);
       }
     }
-
-    for (let i = 0; i < this.hazards.length; i++) {
-      const hz = this.hazards[i];
-      if (!hz.active) continue;
-
-      if (!hz.detonated) {
-        hz.timer += dt;
-        const prog = Math.min(1, hz.timer / hz.duration);
-        hz.fill.scale.setScalar(0.08 + prog * 0.92);
-        hz.fillMat.opacity = 0.2 + prog * 0.48;
-
-        if (hz.timer >= hz.duration) {
-          hz.detonated = true;
-          hz.stampBlock.visible = true;
-          hz.stampBlock.position.y = 0.25;
-          callbacks.onHazardSlam?.(hz);
-
-          const dist = Math.hypot(player.pos.x - hz.x, player.pos.z - hz.z);
-          if (dist <= hz.radius + CONFIG.PLAYER.RADIUS * 0.4) {
-            if (player.takeDamage()) {
-              callbacks.onPlayerHit?.(null);
-            }
-          }
-        }
-      } else {
-        hz.postTimer += dt;
-        hz.fillMat.opacity = Math.max(0, 0.55 * (1 - hz.postTimer / 0.35));
-        hz.stampBlock.position.y = 0.25 + hz.postTimer * 1.5;
-        if (hz.postTimer >= 0.35) {
-          hz.active = false;
-          hz.group.visible = false;
-        }
-      }
-    }
   }
 
   reset() {
     for (let i = 0; i < this.items.length; i++) {
       this.deactivate(this.items[i]);
-    }
-    for (let i = 0; i < this.hazards.length; i++) {
-      this.hazards[i].active = false;
-      this.hazards[i].group.visible = false;
     }
   }
 }

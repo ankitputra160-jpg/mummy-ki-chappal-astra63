@@ -6,60 +6,67 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 /**
- * Studio-Grade WebGL Engine:
- * - RoomEnvironment + PMREMGenerator IBL reflections
- * - EffectComposer + RenderPass + UnrealBloomPass + OutputPass
- * - ACESFilmicToneMapping & PCFSoftShadowMap
- * - Matrix Camera Juice (FOV zoom + Dutch tilt + trauma shake)
+ * High-Performance 60 FPS Over-The-Shoulder Action Engine:
+ * - preserveDrawingBuffer: false + high-performance + mobile DPR cap (<= 1.25)
+ * - RoomEnvironment IBL + EffectComposer UnrealBloomPass + OutputPass
+ * - Dynamic Auto-Quality: disables bloom & lowers DPR to 1.0 if mobile FPS < 45 for > 1s
+ * - Zero-GC pre-allocated camera scratch vectors
  */
 export class Engine {
   constructor(canvas, onVisibilityPause) {
     this.canvas = canvas;
     this.onVisibilityPause = onVisibilityPause;
 
+    this.isMobile =
+      'ontouchstart' in window ||
+      navigator.maxTouchPoints > 0 ||
+      window.innerWidth <= 900;
+
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x2b1d3a);
-    this.scene.fog = new THREE.Fog(0x2b1d3a, 18, 44);
+    this.scene.background = new THREE.Color(0x1b1429);
+    this.scene.fog = new THREE.Fog(0x1b1429, 16, 42);
 
     this.width = window.innerWidth;
     this.height = window.innerHeight;
     this.aspect = this.width / Math.max(1, this.height);
 
-    this.camera = new THREE.PerspectiveCamera(46, this.aspect, 0.1, 80);
-    this.baseCamPos = new THREE.Vector3(0, 9.2, 11.2);
-    this.baseCamLook = new THREE.Vector3(0, 0.8, -0.8);
-    this.baseFov = 46;
+    this.baseFov = 62;
+    this.camera = new THREE.PerspectiveCamera(this.baseFov, this.aspect, 0.1, 75);
     this.fovOffset = 0;
     this.dutchAngle = 0;
     this.matrixTiltTarget = 0;
-
-    // Camera juice state
     this.shakeTrauma = 0;
-    this.camOffset = new THREE.Vector3();
-    this.lookTarget = new THREE.Vector3();
+
+    // Pre-allocated zero-GC scratch vectors
+    this._camTarget = new THREE.Vector3(1.05, 2.55, 6.65);
+    this._lookTarget = new THREE.Vector3(0, 1.55, -5.0);
+    this._curCam = new THREE.Vector3(1.05, 2.55, 6.65);
+    this._curLook = new THREE.Vector3(0, 1.55, -5.0);
 
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
-      antialias: true,
+      antialias: !this.isMobile,
       alpha: false,
-      preserveDrawingBuffer: true,
+      preserveDrawingBuffer: false,
       powerPreference: 'high-performance',
     });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.94;
+    this.renderer.toneMappingExposure = 0.96;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.dprCap = this.isMobile ? 1.25 : 1.75;
     this.renderer.setPixelRatio(this._getSafeDpr());
     this.renderer.setSize(this.width, this.height, false);
 
-    // Image-Based Lighting (IBL) via RoomEnvironment + PMREMGenerator
+    // Image-Based Lighting (IBL) via RoomEnvironment
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
     this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = 0.42;
+    this.scene.environmentIntensity = 0.45;
     pmrem.dispose();
 
-    // Post-Processing Pipeline: RenderPass -> UnrealBloomPass -> OutputPass
+    // Post-Processing Pipeline (disableable dynamically for 60 FPS mobile guarantee)
+    this.bloomEnabled = true;
     this.composer = new EffectComposer(this.renderer);
     this.composer.setPixelRatio(this._getSafeDpr());
     this.composer.setSize(this.width, this.height);
@@ -69,17 +76,23 @@ export class Engine {
 
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(this.width, this.height),
-      0.26, // crisp controlled strength
-      0.30, // tight radius
-      1.02  // HDR threshold > 1.0 so ONLY emissive neon/FX bloom, never floor/walls!
+      0.24,
+      0.28,
+      1.04
     );
     this.composer.addPass(this.bloomPass);
 
     this.outputPass = new OutputPass();
     this.composer.addPass(this.outputPass);
 
-    this.baseBloomStrength = 0.26;
+    this.baseBloomStrength = 0.24;
     this.bloomBoost = 0;
+
+    // Rolling FPS monitor for dynamic auto-quality
+    this.fpsFrames = 0;
+    this.fpsAccum = 0;
+    this.lowFpsStreak = 0;
+    this.currentFps = 60;
 
     this.isHidden = false;
     this._onResize = this._handleResize.bind(this);
@@ -94,25 +107,17 @@ export class Engine {
   }
 
   _getSafeDpr() {
-    const rawDpr = window.devicePixelRatio || 1;
-    const area = this.width * this.height;
-    return area > 1300000 ? Math.min(rawDpr, 1.25) : Math.min(rawDpr, 2);
+    return Math.min(window.devicePixelRatio || 1, this.dprCap);
   }
 
   _updateCameraLayout() {
     this.aspect = this.width / Math.max(1, this.height);
     if (this.aspect < 0.85) {
-      this.baseFov = 57;
-      this.baseCamPos.set(0, 11.2, 13.4);
-      this.baseCamLook.set(0, 0.35, -0.35);
+      this.baseFov = 68;
     } else if (this.aspect < 1.25) {
-      this.baseFov = 49;
-      this.baseCamPos.set(0, 9.8, 12.0);
-      this.baseCamLook.set(0, 0.6, -0.6);
+      this.baseFov = 64;
     } else {
-      this.baseFov = 45;
-      this.baseCamPos.set(0, 9.0, 11.0);
-      this.baseCamLook.set(0, 0.85, -0.85);
+      this.baseFov = 62;
     }
     this.camera.aspect = this.aspect;
     this.camera.fov = this.baseFov + this.fovOffset;
@@ -143,6 +148,29 @@ export class Engine {
     }
   }
 
+  monitorFps(rawDt, isRealRaf = true) {
+    if (!isRealRaf || rawDt <= 0 || rawDt > 0.2) return;
+    this.fpsFrames += 1;
+    this.fpsAccum += rawDt;
+    if (this.fpsAccum >= 0.5) {
+      this.currentFps = this.fpsFrames / this.fpsAccum;
+      this.fpsFrames = 0;
+      this.fpsAccum = 0;
+      if (this.isMobile && this.bloomEnabled) {
+        if (this.currentFps < 45) {
+          this.lowFpsStreak += 0.5;
+          if (this.lowFpsStreak >= 1.0) {
+            this.bloomEnabled = false;
+            this.dprCap = 1.0;
+            this._handleResize();
+          }
+        } else {
+          this.lowFpsStreak = 0;
+        }
+      }
+    }
+  }
+
   addShake(amount) {
     this.shakeTrauma = Math.min(1.0, this.shakeTrauma + amount);
   }
@@ -152,21 +180,21 @@ export class Engine {
   }
 
   triggerMatrixCamera(playerX) {
-    this.fovOffset = -6.8;
-    this.matrixTiltTarget = (playerX >= 0 ? -1 : 1) * 0.068; // Snappy Dutch tilt!
+    this.fovOffset = -6.5;
+    this.matrixTiltTarget = (playerX >= 0 ? -1 : 1) * 0.055;
     this.bloomBoost = 0.24;
   }
 
   setUvBloom(isUvMode) {
-    this.baseBloomStrength = isUvMode ? 0.56 : 0.26;
-    this.scene.environmentIntensity = isUvMode ? 0.06 : 0.42;
+    this.baseBloomStrength = isUvMode ? 0.52 : 0.24;
+    this.scene.environmentIntensity = isUvMode ? 0.06 : 0.45;
   }
 
-  updateCamera(rawDt, playerX, isTitleMode, elapsedTime) {
-    const smoothFast = 1 - Math.exp(-9 * rawDt);
+  updateCamera(rawDt, playerPos, isTitleMode, elapsedTime) {
+    const smoothFast = 1 - Math.exp(-10 * rawDt);
 
     this.fovOffset = THREE.MathUtils.lerp(this.fovOffset, 0, smoothFast);
-    if (Math.abs(this.camera.fov - (this.baseFov + this.fovOffset)) > 0.01) {
+    if (Math.abs(this.camera.fov - (this.baseFov + this.fovOffset)) > 0.02) {
       this.camera.fov = this.baseFov + this.fovOffset;
       this.camera.updateProjectionMatrix();
     }
@@ -177,39 +205,51 @@ export class Engine {
     this.bloomBoost = THREE.MathUtils.lerp(this.bloomBoost, 0, 1 - Math.exp(-7 * rawDt));
     this.bloomPass.strength = this.baseBloomStrength + this.bloomBoost;
 
-    this.shakeTrauma = Math.max(0, this.shakeTrauma - rawDt * 2.6);
-    const shakeMag = this.shakeTrauma * this.shakeTrauma * 0.42;
+    this.shakeTrauma = Math.max(0, this.shakeTrauma - rawDt * 2.8);
+    const shakeMag = this.shakeTrauma * this.shakeTrauma * 0.35;
     const sx = (Math.random() - 0.5) * 2 * shakeMag;
     const sy = (Math.random() - 0.5) * 2 * shakeMag;
 
     if (isTitleMode) {
-      const swayX = Math.sin(elapsedTime * 0.45) * 1.45;
-      const swayZ = Math.cos(elapsedTime * 0.35) * 0.65;
-      this.camOffset.set(
-        this.baseCamPos.x + swayX,
-        this.baseCamPos.y + 0.3,
-        this.baseCamPos.z + swayZ
+      this._camTarget.set(
+        Math.sin(elapsedTime * 0.42) * 2.4,
+        3.2,
+        6.2 + Math.cos(elapsedTime * 0.35) * 0.8
       );
-      this.lookTarget.set(0, 1.15, -1.35);
+      this._lookTarget.set(0, 1.5, -4.5);
     } else {
-      const followX = THREE.MathUtils.clamp(playerX * 0.2, -1.3, 1.3);
-      this.camOffset.set(
-        THREE.MathUtils.lerp(this.camera.position.x, this.baseCamPos.x + followX, 1 - Math.exp(-6.5 * rawDt)),
-        this.baseCamPos.y,
-        this.baseCamPos.z
+      // Over-The-Shoulder 3D Action Camera (low behind Chintu's right shoulder, slight upward tilt)
+      const shoulderOffset = this.aspect < 0.85 ? 0.75 : 1.05;
+      const distBack = this.aspect < 0.85 ? 5.1 : 4.25;
+      this._camTarget.set(
+        playerPos.x * 0.78 + shoulderOffset,
+        2.55 + playerPos.y * 0.45,
+        playerPos.z + distBack
       );
-      this.lookTarget.set(followX * 0.55, this.baseCamLook.y, this.baseCamLook.z);
+      this._lookTarget.set(
+        playerPos.x * 0.48,
+        1.58 + playerPos.y * 0.2,
+        -5.2
+      );
     }
 
-    this.camera.position.set(this.camOffset.x + sx, this.camOffset.y + sy, this.camOffset.z);
-    this.camera.lookAt(this.lookTarget);
+    const followAlpha = 1 - Math.exp(-9 * rawDt);
+    this._curCam.lerp(this._camTarget, followAlpha);
+    this._curLook.lerp(this._lookTarget, followAlpha);
+
+    this.camera.position.set(this._curCam.x + sx, this._curCam.y + sy, this._curCam.z);
+    this.camera.lookAt(this._curLook);
     if (Math.abs(this.dutchAngle) > 0.001) {
       this.camera.rotateZ(this.dutchAngle);
     }
   }
 
   render() {
-    this.composer.render();
+    if (this.bloomEnabled) {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 
   resetJuice() {

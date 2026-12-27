@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Mummy Ki Chappal: Matrix Parry — Astra 6.3</title>
+  <title>Mummy Ki Chappal: Matrix Parry</title>
   <link rel="stylesheet" href="./css/style.css" />
   <script type="importmap">
     {
@@ -18,42 +18,34 @@
   <canvas id="game-canvas" aria-label="Mummy Ki Chappal 3D Game Canvas"></canvas>
 
   <div id="ui-root">
-    <!-- Floating World-to-Screen Numbers -->
     <div id="float-layer" class="float-layer"></div>
 
-    <!-- Top Live HUD -->
+    <!-- Minimal Arcade Top HUD -->
     <div id="hud-top" class="hud-bar hidden">
       <div class="hud-group">
         <div class="hud-pill hearts-pill" id="hud-hearts">♥ ♥ ♥</div>
-        <div class="hud-pill fever-pill">
-          <span class="fever-label">FEVER</span>
-          <div class="bar-track"><div id="fever-fill" class="bar-fill"></div></div>
+        <div class="hud-pill super-pill">
+          <span class="super-lbl">SUPER</span>
+          <div class="bar-track"><div id="super-fill" class="bar-fill"></div></div>
         </div>
       </div>
 
       <div class="hud-center">
-        <div class="hud-pill wave-pill" id="hud-wave">WAVE 1</div>
+        <div class="hud-pill phase-pill" id="hud-phase">PHASE 1</div>
         <div id="boss-bar-wrap" class="boss-bar-wrap hidden">
-          <div class="boss-label">REPORT CARD EGO SHIELD</div>
           <div class="bar-track boss-track"><div id="boss-fill" class="bar-fill boss-fill"></div></div>
         </div>
       </div>
 
       <div class="hud-group hud-right">
-        <div class="hud-pill score-pill" id="hud-score">0 • 1x</div>
-        <button id="btn-touch-toggle" class="hud-btn hud-interactive" type="button" title="Toggle Touch Controls">🎮</button>
-        <button id="btn-mute" class="hud-btn hud-interactive" type="button" title="Mute / Unmute (M)">🔊</button>
-        <button id="btn-pause" class="hud-btn hud-interactive" type="button" title="Pause (P)">⏸</button>
+        <div class="hud-pill score-pill" id="hud-score">0</div>
+        <div class="hud-pill combo-pill hidden" id="hud-combo">x1</div>
+        <button id="btn-mute" class="hud-btn hud-interactive" type="button" aria-label="Mute">♪</button>
+        <button id="btn-pause" class="hud-btn hud-interactive" type="button" aria-label="Pause">||</button>
       </div>
     </div>
 
-    <!-- CarryMinati-style Comic Roast Toast -->
-    <div id="roast-toast" class="roast-toast hidden"></div>
-
-    <!-- Tutorial Timing Prompt -->
-    <div id="tutorial-hint" class="tutorial-hint hidden">PRESS SPACE / TAP PARRY NOW!</div>
-
-    <!-- Mobile Touch Controls Layer -->
+    <!-- Mobile Touch Cluster -->
     <div id="touch-controls" class="touch-layer hidden">
       <div id="joy-zone" class="joy-zone">
         <div id="joy-base" class="joy-base">
@@ -61,66 +53,50 @@
         </div>
       </div>
       <div class="touch-actions">
+        <button id="btn-touch-super" class="touch-btn super-btn hidden" type="button">SUPER</button>
         <button id="btn-touch-dash" class="touch-btn dash-btn" type="button">DASH</button>
+        <button id="btn-touch-jump" class="touch-btn jump-btn" type="button">JUMP</button>
         <button id="btn-touch-parry" class="touch-btn parry-btn" type="button">PARRY</button>
       </div>
     </div>
 
-    <!-- Title / Start Overlay -->
+    <!-- Clean Title Screen -->
     <div id="title-overlay" class="overlay-screen">
-      <div class="glass-card">
-        <div class="badge">ASTRA 6.3 • 3D MATRIX PARRY</div>
+      <div class="panel-card title-card">
         <h1>MUMMY KI CHAPPAL</h1>
-        <p class="subtitle">MATRIX PARRY EDITION</p>
-        <p class="goal-text"><strong>Goal:</strong> Deflect flying chappals, belans &amp; tiffins back into Distraction Orbs—survive the Power-Cut UV Twist &amp; Report Card Boss!</p>
-        <div class="controls-grid">
-          <div class="ctrl-box">
-            <span class="ctrl-title">PC Controls</span>
-            <span>WASD / Arrows: Move</span>
-            <span>Space / L-Click: Parry</span>
-            <span>Shift / R-Click: Dash</span>
-            <span>P / Esc: Pause • M: Mute</span>
-          </div>
-          <div class="ctrl-box">
-            <span class="ctrl-title">Mobile Touch</span>
-            <span>Left Zone: Virtual Stick</span>
-            <span>Right Big Btn: Parry</span>
-            <span>Right Dash Btn: Dodge</span>
-            <span>🎮 Icon: Toggle Touch HUD</span>
-          </div>
+        <p class="subtitle">MATRIX PARRY</p>
+        <button id="btn-start" class="cta-btn" type="button">PLAY</button>
+        <div class="controls-bar">
+          <span>PC: WASD Move/Aim • E/Click Parry • Space Jump • Shift Dash</span>
+          <span>Mobile: Stick Move • Parry / Jump / Dash</span>
         </div>
-        <div class="compat-pill">Compatible: Desktop &amp; Mobile (Portrait + Landscape) • 100% Static Browser Game</div>
-        <button id="btn-start" class="cta-btn" type="button">START PARRYING!</button>
-        <div id="title-best" class="best-line">BEST SCORE: 0</div>
       </div>
     </div>
 
-    <!-- Pause Overlay -->
+    <!-- Clean Pause Overlay -->
     <div id="pause-overlay" class="overlay-screen hidden">
-      <div class="glass-card pause-card">
-        <div class="badge">CHAI BREAK</div>
-        <h2>GAME PAUSED</h2>
-        <p class="goal-text">Mummy is holding the chappal in slow-motion. Ready?</p>
-        <div class="pause-actions">
+      <div class="panel-card compact-card">
+        <h2>PAUSED</h2>
+        <div class="btn-stack">
           <button id="btn-resume" class="cta-btn" type="button">RESUME</button>
-          <button id="btn-restart-pause" class="sec-btn" type="button">RESTART RUN</button>
-          <button id="btn-mute-pause" class="sec-btn" type="button">AUDIO: ON</button>
+          <button id="btn-restart-pause" class="sec-btn" type="button">PLAY AGAIN</button>
         </div>
       </div>
     </div>
 
-    <!-- Game Over Overlay -->
-    <div id="gameover-overlay" class="overlay-screen hidden">
-      <div class="glass-card gameover-card">
-        <div class="badge danger-badge">KAAM KHATAM! [BEEP!]</div>
-        <h2>MUMMY WINS THIS ROUND!</h2>
-        <p id="gameover-roast" class="roast-quote">"Chappal dodge nahi hua, Miami kaise jayega?"</p>
-        <div class="stats-panel">
-          <div id="final-score" class="final-score">SCORE: 0</div>
-          <div id="final-best" class="final-best">BEST: 0 • RANK: BACKBENCHER</div>
-          <div id="final-stats" class="final-stats">Parries: 0 • Max Combo: 0x • Orbs: 0 • Bosses: 0</div>
+    <!-- Clean Victory / Game Over Screen -->
+    <div id="end-overlay" class="overlay-screen hidden">
+      <div class="panel-card compact-card">
+        <h2 id="end-title">VICTORY</h2>
+        <div id="end-sub" class="end-sub">REPORT CARD REJECTED</div>
+        <div class="score-box">
+          <div id="end-score" class="end-score">0</div>
+          <div id="end-rank" class="end-rank">RANK S</div>
         </div>
-        <button id="btn-play-again" class="cta-btn" type="button">EK AUR ROUND! (PLAY AGAIN)</button>
+        <div class="btn-stack">
+          <button id="btn-play-again" class="cta-btn" type="button">PLAY AGAIN</button>
+          <button id="btn-endless" class="sec-btn hidden" type="button">ENDLESS MODE</button>
+        </div>
       </div>
     </div>
   </div>

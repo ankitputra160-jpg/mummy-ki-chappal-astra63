@@ -1,18 +1,21 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CONFIG } from '../config.js';
+import { AssetFactory } from '../core/AssetFactory.js';
 
 /**
- * Stylized 3D Player ("Chintu"):
- * - Lathe hoodie + collar + drawstrings + curved TubeGeometry headphones + shades
- * - Smooth procedural run, dash squash/stretch, & Matrix Parry backward-lean + high-kick pose
- * - Volumetric-style UV Flashlight Cone during Power-Cut mode
+ * Stylized 3D Player ("Chintu") with Shiny Metallic Steel Thali, Jump, Dash,
+ * Anti-Spam Guard-Recovery Cooldown (0.42s), and Directional Aim Vector.
  */
 export class Player {
   constructor(scene) {
     this.scene = scene;
-    this.pos = new THREE.Vector3(0, 0, 2.4);
+    this.pos = new THREE.Vector3(0, 0, 2.5);
     this.vel = new THREE.Vector3(0, 0, 0);
+    this.velY = 0;
+    this.grounded = true;
     this.facingYaw = Math.PI;
+    this.aimDir = new THREE.Vector3(0, 0, -1);
 
     this.hp = CONFIG.PLAYER.MAX_HP;
     this.iFrames = 0;
@@ -21,15 +24,18 @@ export class Player {
     this.parryCooldown = 0;
     this.parryLandedThisSwing = false;
     this.matrixPoseTimer = 0;
-    this.parryKickTimer = 0;
 
     this.dashTimer = 0;
     this.dashCooldown = 0;
     this.dashDir = new THREE.Vector3(0, 0, -1);
 
-    this.feverTimer = 0;
+    this.superCharges = 0;
     this.uvBeamBlend = 0;
     this.walkPhase = 0;
+    this._oneVec = new THREE.Vector3(1, 1, 1);
+    this._tmpScale = new THREE.Vector3(1, 1, 1);
+    this._forwardVec = new THREE.Vector3(0, 0, -1);
+
     this._buildMesh();
   }
 
@@ -40,26 +46,17 @@ export class Player {
     this.rig = new THREE.Group();
     this.root.add(this.rig);
 
-    this.hoodieMat = new THREE.MeshStandardMaterial({
+    const hoodieMat = new THREE.MeshStandardMaterial({
       color: 0x00b4ff,
-      roughness: 0.48,
+      roughness: 0.45,
       metalness: 0.12,
-      emissive: 0x004466,
-      emissiveIntensity: 0.3,
     });
     const trimMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
     const skinMat = new THREE.MeshStandardMaterial({ color: 0xf4be96, roughness: 0.55 });
     const hairMat = new THREE.MeshStandardMaterial({ color: 0x161420, roughness: 0.85 });
     const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1f2238, roughness: 0.7 });
-    const goldMat = new THREE.MeshStandardMaterial({
-      color: 0xffd166,
-      metalness: 0.6,
-      roughness: 0.25,
-      emissive: 0xffa200,
-      emissiveIntensity: 0.45,
-    });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd166, metalness: 0.7, roughness: 0.25 });
 
-    // Sculpted Lathe Hoodie Torso
     const torsoPts = [
       new THREE.Vector2(0.01, 0.42),
       new THREE.Vector2(0.36, 0.44),
@@ -68,107 +65,95 @@ export class Player {
       new THREE.Vector2(0.24, 1.24),
       new THREE.Vector2(0.01, 1.26),
     ];
-    const torso = new THREE.Mesh(new THREE.LatheGeometry(torsoPts, 18), this.hoodieMat);
+    // Merge torso + collar (1 draw call instead of 2)
+    const torsoGeo = new THREE.LatheGeometry(torsoPts, 16);
+    const collarGeo = new THREE.TorusGeometry(0.23, 0.07, 8, 18);
+    collarGeo.rotateX(Math.PI / 2);
+    collarGeo.translate(0, 1.22, -0.02);
+    const mergedBodyGeo = mergeGeometries([torsoGeo, collarGeo], false);
+    const torso = new THREE.Mesh(mergedBodyGeo, hoodieMat);
     torso.castShadow = true;
     this.rig.add(torso);
 
-    // Hood Collar + Drawstrings
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.075, 10, 20), this.hoodieMat);
-    collar.rotation.x = Math.PI / 2;
-    collar.position.set(0, 1.22, -0.02);
-    this.rig.add(collar);
-
-    for (const s of [-0.07, 0.07]) {
-      const string = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.24, 6), trimMat);
-      string.position.set(s, 1.05, 0.33);
-      this.rig.add(string);
-    }
-
-    // Head
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 20, 20), skinMat);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 16), skinMat);
     head.position.y = 1.50;
-    head.castShadow = true;
-    this.rig.add(head);
-
-    // Hair + Stylish Spiky Fringe
     const hair = new THREE.Mesh(
-      new THREE.SphereGeometry(0.295, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      new THREE.SphereGeometry(0.295, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.56),
       hairMat
     );
     hair.position.set(0, 1.54, -0.02);
-    this.rig.add(hair);
-
-    // Cool Sunglasses Visor
-    const shadeMat = new THREE.MeshStandardMaterial({
-      color: 0x0b0b18,
-      metalness: 0.9,
-      roughness: 0.1,
-      emissive: 0x00f5d4,
-      emissiveIntensity: 0.35,
-    });
-    const shades = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.11, 0.10), shadeMat);
+    const shades = new THREE.Mesh(
+      new THREE.BoxGeometry(0.42, 0.11, 0.10),
+      new THREE.MeshStandardMaterial({ color: 0x0b0b18, metalness: 0.9, roughness: 0.1, emissive: 0x00f0ff, emissiveIntensity: 0.3 })
+    );
     shades.position.set(0, 1.51, 0.24);
-    this.rig.add(shades);
+    this.rig.add(head, hair, shades);
 
-    // Curved TubeGeometry Headphones + Earcups
+    // Merge headband + earL + earR (1 draw call instead of 3)
     const bandCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(-0.30, 1.50, 0),
-      new THREE.Vector3(-0.24, 1.80, 0),
+      new THREE.Vector3(-0.22, 1.80, 0),
       new THREE.Vector3(0, 1.86, 0),
-      new THREE.Vector3(0.24, 1.80, 0),
+      new THREE.Vector3(0.22, 1.80, 0),
       new THREE.Vector3(0.30, 1.50, 0),
     ]);
-    const headband = new THREE.Mesh(new THREE.TubeGeometry(bandCurve, 16, 0.032, 8, false), goldMat);
-    this.rig.add(headband);
+    const bandGeo = new THREE.TubeGeometry(bandCurve, 12, 0.03, 6, false);
+    const earLGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.09, 12);
+    earLGeo.rotateZ(Math.PI / 2);
+    earLGeo.translate(-0.30, 1.50, 0);
+    const earRGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.09, 12);
+    earRGeo.rotateZ(Math.PI / 2);
+    earRGeo.translate(0.30, 1.50, 0);
+    const headphones = new THREE.Mesh(mergeGeometries([bandGeo, earLGeo, earRGeo], false), goldMat);
+    this.rig.add(headphones);
 
-    const earGeo = new THREE.CylinderGeometry(0.115, 0.115, 0.09, 14);
-    earGeo.rotateZ(Math.PI / 2);
-    const earL = new THREE.Mesh(earGeo, goldMat);
-    earL.position.set(-0.30, 1.50, 0);
-    const earR = earL.clone();
-    earR.position.x = 0.30;
-    this.rig.add(earL, earR);
-
-    // Capsule Arms with Hands
     this.armL = new THREE.Group();
     this.armL.position.set(-0.40, 1.14, 0);
-    const armMeshL = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.38, 6, 10), this.hoodieMat);
-    armMeshL.position.y = -0.22;
-    armMeshL.castShadow = true;
-    const handL = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), skinMat);
-    handL.position.y = -0.45;
-    this.armL.add(armMeshL, handL);
+    const armMeshL = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.36, 6, 8), hoodieMat);
+    armMeshL.position.y = -0.20;
+    this.armL.add(armMeshL);
 
-    this.armR = this.armL.clone();
-    this.armR.position.x = 0.40;
+    this.armR = new THREE.Group();
+    this.armR.position.set(0.42, 1.14, 0);
+    const armMeshR = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.36, 6, 8), hoodieMat);
+    armMeshR.position.y = -0.20;
+    this.armR.add(armMeshR);
+
+    // Shiny Metallic Steel Thali (RoomEnvironment IBL reflection!)
+    this.thaliMat = new THREE.MeshStandardMaterial({
+      color: 0xeef5fc,
+      metalness: 0.95,
+      roughness: 0.11,
+      emissive: 0x00f0ff,
+      emissiveIntensity: 0.08,
+    });
+    this.thaliMesh = new THREE.Mesh(AssetFactory.createSteelThaliGeometry(), this.thaliMat);
+    this.thaliMesh.position.set(0.08, -0.34, 0.24);
+    this.armR.add(this.thaliMesh);
     this.rig.add(this.armL, this.armR);
 
-    // Capsule Legs with Styled Sneakers
     this.legL = new THREE.Group();
     this.legL.position.set(-0.15, 0.48, 0);
-    const legMeshL = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.32, 6, 10), pantsMat);
-    legMeshL.position.y = -0.20;
-    legMeshL.castShadow = true;
-    const shoeL = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.12, 0.30), trimMat);
-    shoeL.position.set(0, -0.41, 0.05);
-    const soleL = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.04, 0.31), new THREE.MeshBasicMaterial({ color: 0x00f5d4 }));
-    soleL.position.set(0, -0.46, 0.05);
-    this.legL.add(legMeshL, shoeL, soleL);
+    const legGeo = new THREE.CapsuleGeometry(0.09, 0.32, 6, 8);
+    legGeo.translate(0, -0.20, 0);
+    const shoeGeo = new THREE.BoxGeometry(0.19, 0.12, 0.28);
+    shoeGeo.translate(0, -0.41, 0.05);
+    const legMeshL = new THREE.Mesh(mergeGeometries([legGeo, shoeGeo], false), pantsMat);
+    this.legL.add(legMeshL);
 
     this.legR = this.legL.clone();
     this.legR.position.x = 0.15;
     this.rig.add(this.legL, this.legR);
 
-    // Volumetric Flashlight Cone (for Power-Cut UV mode)
     this.coneMat = new THREE.MeshBasicMaterial({
-      color: 0x00f5d4,
+      color: 0x00f0ff,
       transparent: true,
       opacity: 0,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
     });
-    const coneGeo = new THREE.ConeGeometry(1.75, 6.0, 24, 1, true);
+    const coneGeo = new THREE.ConeGeometry(1.75, 6.0, 20, 1, true);
     coneGeo.translate(0, -3.0, 0);
     coneGeo.rotateX(-Math.PI / 2);
     this.uvCone = new THREE.Mesh(coneGeo, this.coneMat);
@@ -176,43 +161,32 @@ export class Player {
     this.uvCone.visible = false;
     this.rig.add(this.uvCone);
 
-    // Contact Shadow Disc
-    this.shadowDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(0.58, 24),
-      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.36, depthWrite: false })
-    );
+    this.shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false });
+    this.shadowDisc = new THREE.Mesh(new THREE.CircleGeometry(0.58, 20), this.shadowMat);
     this.shadowDisc.rotation.x = -Math.PI / 2;
-    this.shadowDisc.position.y = 0.03;
-    this.root.add(this.shadowDisc);
+    this.shadowDisc.position.set(this.pos.x, 0.03, this.pos.z);
+    this.scene.add(this.shadowDisc);
 
-    // Parry Aura Ring around Chintu
-    this.parryRingMat = new THREE.MeshBasicMaterial({
-      color: CONFIG.COLORS.GOLD,
-      transparent: true,
-      opacity: 0.42,
-    });
-    this.parryRing = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.05, 12, 46), this.parryRingMat);
-    this.parryRing.rotation.x = -Math.PI / 2;
-    this.parryRing.position.y = 0.09;
-    this.root.add(this.parryRing);
-
-    // Active Parry Burst Ring
-    this.burstMat = new THREE.MeshBasicMaterial({
+    this.parryArcMat = new THREE.MeshBasicMaterial({
       color: CONFIG.COLORS.CYAN,
       transparent: true,
       opacity: 0,
       side: THREE.DoubleSide,
     });
-    this.burstRing = new THREE.Mesh(new THREE.RingGeometry(0.88, 1.48, 36), this.burstMat);
-    this.burstRing.rotation.x = -Math.PI / 2;
-    this.burstRing.position.y = 0.14;
-    this.root.add(this.burstRing);
+    this.parryArc = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.08, 8, 24, Math.PI * 1.1), this.parryArcMat);
+    this.parryArc.rotation.x = Math.PI / 2;
+    this.parryArc.rotation.z = Math.PI * 0.95;
+    this.parryArc.position.set(0, 1.08, -0.35);
+    this.parryArc.visible = false;
+    this.rig.add(this.parryArc);
+
+    this.parryRingMat = new THREE.MeshBasicMaterial({ color: CONFIG.COLORS.GOLD, transparent: true, opacity: 0.35 });
+    this.parryRing = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.04, 8, 36), this.parryRingMat);
+    this.parryRing.rotation.x = -Math.PI / 2;
+    this.parryRing.position.y = 0.08;
+    this.root.add(this.parryRing);
 
     this.scene.add(this.root);
-  }
-
-  getParryRadius() {
-    return this.feverTimer > 0 ? CONFIG.PLAYER.FEVER_PARRY_RADIUS : CONFIG.PLAYER.PARRY_RADIUS;
   }
 
   isParryActive() {
@@ -221,18 +195,16 @@ export class Player {
 
   isPerfectWindow() {
     if (this.parryTimer <= 0) return false;
-    const elapsedInParry = CONFIG.PLAYER.PARRY_WINDOW - this.parryTimer;
-    return elapsedInParry <= CONFIG.PLAYER.PERFECT_WINDOW;
+    return CONFIG.PLAYER.PARRY_ACTIVE - this.parryTimer <= CONFIG.PLAYER.PERFECT_WINDOW;
   }
 
   isInvulnerable() {
-    return this.iFrames > 0 || this.dashTimer > 0 || this.feverTimer > 0;
+    return this.iFrames > 0 || this.dashTimer > 0;
   }
 
   triggerParry() {
     if (this.parryTimer > 0 || this.parryCooldown > 0) return false;
-    this.parryTimer = CONFIG.PLAYER.PARRY_WINDOW;
-    this.parryKickTimer = 0.24;
+    this.parryTimer = CONFIG.PLAYER.PARRY_ACTIVE;
     this.parryLandedThisSwing = false;
     return true;
   }
@@ -241,9 +213,23 @@ export class Player {
     this.parryLandedThisSwing = true;
     this.parryCooldown = 0.05;
     if (isPerfect) {
-      this.matrixPoseTimer = 0.42;
-      this.parryKickTimer = 0.36;
+      this.matrixPoseTimer = 0.32;
+      this.superCharges = Math.min(CONFIG.COMBAT.SUPER_CHARGES_NEEDED, this.superCharges + 1);
     }
+  }
+
+  consumeSuper() {
+    if (this.superCharges < CONFIG.COMBAT.SUPER_CHARGES_NEEDED) return false;
+    this.superCharges = 0;
+    this.matrixPoseTimer = 0.38;
+    return true;
+  }
+
+  triggerJump() {
+    if (!this.grounded) return false;
+    this.grounded = false;
+    this.velY = CONFIG.PLAYER.JUMP_VEL;
+    return true;
   }
 
   triggerDash(inputX, inputZ) {
@@ -256,7 +242,7 @@ export class Player {
     } else if (this.vel.lengthSq() > 0.4) {
       this.dashDir.copy(this.vel).setY(0).normalize();
     } else {
-      this.dashDir.set(Math.sin(this.facingYaw), 0, Math.cos(this.facingYaw)).normalize();
+      this.dashDir.set(0, 0, -1);
     }
     this.vel.copy(this.dashDir).multiplyScalar(CONFIG.PLAYER.DASH_SPEED);
     return true;
@@ -277,38 +263,47 @@ export class Player {
     return false;
   }
 
-  activateFever() {
-    this.feverTimer = CONFIG.JUICE.FEVER_DURATION;
+  getAimDirection(outVec, fallbackTarget) {
+    outVec.copy(this.aimDir);
+    if (fallbackTarget) {
+      outVec.lerp(fallbackTarget, 0.25).normalize();
+    }
+    return outVec;
   }
 
   step(dt, inputX, inputZ, isUvMode = false) {
     if (this.iFrames > 0) this.iFrames = Math.max(0, this.iFrames - dt);
     if (this.dashCooldown > 0) this.dashCooldown = Math.max(0, this.dashCooldown - dt);
     if (this.matrixPoseTimer > 0) this.matrixPoseTimer = Math.max(0, this.matrixPoseTimer - dt);
-    if (this.parryKickTimer > 0) this.parryKickTimer = Math.max(0, this.parryKickTimer - dt);
-    if (this.feverTimer > 0) this.feverTimer = Math.max(0, this.feverTimer - dt);
 
     this.uvBeamBlend = THREE.MathUtils.lerp(this.uvBeamBlend, isUvMode ? 1 : 0, 1 - Math.exp(-6 * dt));
     this.uvCone.visible = this.uvBeamBlend > 0.02;
-    this.coneMat.opacity = this.uvBeamBlend * 0.105;
+    this.coneMat.opacity = this.uvBeamBlend * 0.11;
 
     if (this.parryTimer > 0) {
       this.parryTimer = Math.max(0, this.parryTimer - dt);
       if (this.parryTimer === 0 && !this.parryLandedThisSwing) {
-        this.parryCooldown = CONFIG.PLAYER.PARRY_WHIFF_COOLDOWN;
+        this.parryCooldown = CONFIG.PLAYER.WHIFF_COOLDOWN;
       }
     } else if (this.parryCooldown > 0) {
       this.parryCooldown = Math.max(0, this.parryCooldown - dt);
+    }
+
+    const inputMag = Math.hypot(inputX, inputZ);
+    if (inputMag > 0.15) {
+      const az = inputZ < 0.1 ? Math.min(-0.45, inputZ) : -0.85;
+      this.aimDir.set(inputX, 0, az).normalize();
+    } else {
+      this.aimDir.lerp(this._forwardVec, Math.min(1, dt * 6)).normalize();
     }
 
     if (this.dashTimer > 0) {
       this.dashTimer = Math.max(0, this.dashTimer - dt);
       this.vel.copy(this.dashDir).multiplyScalar(CONFIG.PLAYER.DASH_SPEED);
     } else {
-      const mag = Math.hypot(inputX, inputZ);
-      if (mag > 0.05) {
-        const nx = inputX / Math.max(1, mag);
-        const nz = inputZ / Math.max(1, mag);
+      if (inputMag > 0.05) {
+        const nx = inputX / Math.max(1, inputMag);
+        const nz = inputZ / Math.max(1, inputMag);
         this.vel.x += nx * CONFIG.PLAYER.ACCEL * dt;
         this.vel.z += nz * CONFIG.PLAYER.ACCEL * dt;
       }
@@ -326,6 +321,16 @@ export class Player {
 
     this.pos.x += this.vel.x * dt;
     this.pos.z += this.vel.z * dt;
+
+    if (!this.grounded) {
+      this.velY -= CONFIG.PLAYER.GRAVITY * dt;
+      this.pos.y += this.velY * dt;
+      if (this.pos.y <= 0) {
+        this.pos.y = 0;
+        this.velY = 0;
+        this.grounded = true;
+      }
+    }
 
     if (this.pos.x < CONFIG.ARENA.MIN_X) {
       this.pos.x = CONFIG.ARENA.MIN_X;
@@ -347,103 +352,104 @@ export class Player {
 
   _updateVisuals(dt) {
     this.root.position.copy(this.pos);
+    this.shadowDisc.position.set(this.pos.x, 0.03, this.pos.z);
+    const shadowScale = Math.max(0.45, 1 - this.pos.y * 0.18);
+    this.shadowDisc.scale.setScalar(shadowScale);
+    this.shadowMat.opacity = 0.38 * shadowScale;
+    this.parryRing.position.y = 0.08 - this.pos.y;
 
-    const speed = Math.hypot(this.vel.x, this.vel.z);
-    if (speed > 0.6) {
-      const targetYaw = Math.atan2(this.vel.x, this.vel.z);
-      let diff = targetYaw - this.facingYaw;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      this.facingYaw += diff * Math.min(1, dt * 16);
-    } else {
-      let diff = Math.PI - this.facingYaw;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      this.facingYaw += diff * Math.min(1, dt * 6);
-    }
+    const targetYaw = Math.PI - THREE.MathUtils.clamp(this.vel.x * 0.06, -0.45, 0.45);
+    this.facingYaw = THREE.MathUtils.lerp(this.facingYaw, targetYaw, Math.min(1, dt * 14));
     this.rig.rotation.y = this.facingYaw;
 
-    // Dramatic Matrix Kick + Neo Lean Pose on Parry!
-    if (this.parryKickTimer > 0) {
-      this.legR.rotation.x = -1.35; // High kick forward!
+    const speed = Math.hypot(this.vel.x, this.vel.z);
+    if (this.parryTimer > 0) {
+      const pProg = 1 - this.parryTimer / CONFIG.PLAYER.PARRY_ACTIVE;
+      this.armR.rotation.x = -1.45;
+      this.armR.rotation.y = THREE.MathUtils.lerp(-1.1, 1.25, pProg);
+      this.armL.rotation.x = 0.45;
+      this.parryArc.visible = true;
+      this.parryArcMat.opacity = (1 - pProg) * 0.92;
+      this.parryArcMat.color.setHex(this.isPerfectWindow() ? CONFIG.COLORS.LIME : CONFIG.COLORS.CYAN);
+      this.thaliMat.emissiveIntensity = 0.95;
+    } else if (this.parryCooldown > 0.12) {
+      this.armR.rotation.x = 0.35;
+      this.armR.rotation.y = -0.35;
+      this.parryArc.visible = false;
+      this.thaliMat.emissiveIntensity = 0.02;
+    } else {
+      this.armR.rotation.x = THREE.MathUtils.lerp(this.armR.rotation.x, -0.55, Math.min(1, dt * 12));
+      this.armR.rotation.y = THREE.MathUtils.lerp(this.armR.rotation.y, 0.18, Math.min(1, dt * 12));
+      this.parryArc.visible = false;
+      const superReady = this.superCharges >= CONFIG.COMBAT.SUPER_CHARGES_NEEDED;
+      this.thaliMat.emissiveIntensity = superReady ? 0.85 : 0.1;
+      this.thaliMat.emissive.setHex(superReady ? CONFIG.COLORS.GOLD : CONFIG.COLORS.CYAN);
+    }
+
+    if (!this.grounded) {
+      this.legL.rotation.x = -0.75;
+      this.legR.rotation.x = -0.95;
+      this.rig.rotation.x = 0.15;
+    } else if (this.matrixPoseTimer > 0) {
+      this.rig.rotation.x = -0.42;
       this.legL.rotation.x = 0.25;
-      this.armL.rotation.x = -0.8;
-      this.armR.rotation.x = 0.65;
-    } else if (speed > 0.5 && this.dashTimer <= 0) {
+      this.legR.rotation.x = -0.9;
+    } else if (this.dashTimer > 0) {
+      this.rig.rotation.x = 0.28;
+      this._tmpScale.set(0.86, 1.1, 1.2);
+      this.rig.scale.copy(this._tmpScale);
+    } else if (speed > 0.5) {
       this.walkPhase += dt * speed * 2.1;
-      const swing = Math.sin(this.walkPhase) * 0.68;
+      const swing = Math.sin(this.walkPhase) * 0.62;
       this.legL.rotation.x = swing;
       this.legR.rotation.x = -swing;
-      this.armL.rotation.x = -swing * 0.85;
-      this.armR.rotation.x = swing * 0.85;
-      this.rig.position.y = Math.abs(Math.cos(this.walkPhase)) * 0.09;
+      this.armL.rotation.x = -swing * 0.7;
+      this.rig.position.y = Math.abs(Math.cos(this.walkPhase)) * 0.07;
+      this.rig.rotation.x = THREE.MathUtils.lerp(this.rig.rotation.x, 0.08, Math.min(1, dt * 12));
+      this.rig.scale.lerp(this._oneVec, Math.min(1, dt * 12));
     } else {
-      // Subtle idle breathing bounce
       this.legL.rotation.x *= 0.8;
       this.legR.rotation.x *= 0.8;
       this.armL.rotation.x *= 0.8;
-      this.armR.rotation.x *= 0.8;
-      this.rig.position.y = Math.sin(performance.now() * 0.004) * 0.03;
+      this.rig.position.y = Math.sin(performance.now() * 0.004) * 0.025;
+      this.rig.rotation.x = THREE.MathUtils.lerp(this.rig.rotation.x, 0, Math.min(1, dt * 12));
+      this.rig.scale.lerp(this._oneVec, Math.min(1, dt * 12));
     }
 
-    if (this.matrixPoseTimer > 0) {
-      this.rig.rotation.x = -0.52; // Dramatic Matrix backward lean
-      this.rig.scale.set(1.08, 0.94, 1.08);
-    } else if (this.dashTimer > 0) {
-      this.rig.rotation.x = 0.30;
-      this.rig.scale.set(0.84, 1.12, 1.22);
-    } else {
-      this.rig.rotation.x = THREE.MathUtils.lerp(this.rig.rotation.x, 0, Math.min(1, dt * 14));
-      this.rig.scale.lerp(new THREE.Vector3(1, 1, 1), Math.min(1, dt * 14));
-    }
+    this.rig.visible = this.iFrames > 0 ? Math.floor(this.iFrames * 20) % 2 === 0 : true;
 
-    if (this.iFrames > 0) {
-      this.rig.visible = Math.floor(this.iFrames * 20) % 2 === 0;
-    } else {
-      this.rig.visible = true;
-    }
-
-    const ringScale = this.getParryRadius() / 1.15;
+    const ringScale = CONFIG.PLAYER.PARRY_RADIUS / 1.15;
     this.parryRing.scale.setScalar(ringScale);
-
-    if (this.isParryActive()) {
-      const perfect = this.isPerfectWindow();
-      this.parryRingMat.color.setHex(perfect ? CONFIG.COLORS.ACID_LIME : CONFIG.COLORS.CYAN);
-      this.parryRingMat.opacity = 0.98;
-      this.burstMat.opacity = perfect ? 0.72 : 0.4;
-      this.burstMat.color.setHex(perfect ? CONFIG.COLORS.ACID_LIME : CONFIG.COLORS.CYAN);
-      const pProg = 1 - this.parryTimer / CONFIG.PLAYER.PARRY_WINDOW;
-      this.burstRing.scale.setScalar(0.85 + pProg * 0.7);
-    } else if (this.feverTimer > 0) {
-      this.parryRingMat.color.setHex(CONFIG.COLORS.GOLD);
+    if (this.parryTimer > 0) {
+      this.parryRingMat.color.setHex(this.isPerfectWindow() ? CONFIG.COLORS.LIME : CONFIG.COLORS.CYAN);
       this.parryRingMat.opacity = 0.9;
-      this.burstMat.opacity = 0.25;
-      this.burstMat.color.setHex(CONFIG.COLORS.GOLD);
-      this.burstRing.scale.setScalar(1.3);
+    } else if (this.parryCooldown > 0.12) {
+      this.parryRingMat.color.setHex(0x555566);
+      this.parryRingMat.opacity = 0.2;
     } else {
-      this.parryRingMat.color.setHex(this.parryCooldown > 0 ? 0x666688 : CONFIG.COLORS.GOLD);
-      this.parryRingMat.opacity = this.parryCooldown > 0 ? 0.2 : 0.42;
-      this.burstMat.opacity = 0;
+      this.parryRingMat.color.setHex(
+        this.superCharges >= CONFIG.COMBAT.SUPER_CHARGES_NEEDED ? CONFIG.COLORS.GOLD : CONFIG.COLORS.CYAN
+      );
+      this.parryRingMat.opacity = 0.32;
     }
-
-    this.hoodieMat.emissive.setHex(this.feverTimer > 0 ? 0xffa200 : 0x004466);
-    this.hoodieMat.emissiveIntensity = this.feverTimer > 0 ? 0.95 : 0.3;
   }
 
   reset() {
-    this.pos.set(0, 0, 2.4);
+    this.pos.set(0, 0, 2.5);
     this.vel.set(0, 0, 0);
+    this.velY = 0;
+    this.grounded = true;
     this.facingYaw = Math.PI;
+    this.aimDir.set(0, 0, -1);
     this.hp = CONFIG.PLAYER.MAX_HP;
     this.iFrames = 0;
     this.parryTimer = 0;
     this.parryCooldown = 0;
     this.parryLandedThisSwing = false;
     this.matrixPoseTimer = 0;
-    this.parryKickTimer = 0;
     this.dashTimer = 0;
     this.dashCooldown = 0;
-    this.feverTimer = 0;
+    this.superCharges = 0;
     this.uvBeamBlend = 0;
     this.uvCone.visible = false;
     this.rig.visible = true;

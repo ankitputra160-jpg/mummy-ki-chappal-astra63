@@ -1,15 +1,16 @@
 /**
- * Unified PC (Keyboard + Mouse) & Mobile Multi-Touch Input Manager
- * Grounded in JarSeal/threejs-rapier TouchInput isolation & identifier tracking.
+ * Unified PC & Mobile Action Input Manager:
+ * - PC: WASD/Arrows Move+Aim, L-Click/E Thali Parry, Space Jump, Shift Dash, R-Click/F Super
+ * - Mobile: Left Virtual Joystick + Right Cluster (PARRY, JUMP, DASH, SUPER)
  */
 export class InputManager {
   constructor(canvas, touchUI, callbacks) {
     this.canvas = canvas;
-    this.touchUI = touchUI; // { root, joyZone, joyBase, joyThumb, btnParry, btnDash }
-    this.callbacks = callbacks; // { onParry, onDash, onPause, onMute, isPlaying }
+    this.touchUI = touchUI; // { root, joyZone, joyBase, joyThumb, btnParry, btnJump, btnDash, btnSuper }
+    this.callbacks = callbacks; // { onParry, onJump, onDash, onSuper, onPause, onMute, isPlaying }
 
     this.keys = new Set();
-    this.tapHold = new Map(); // Ensures rapid key taps register at least 1-3 frames
+    this.tapHold = new Map();
     this.joyTouchId = null;
     this.joyOrigin = { x: 0, y: 0 };
     this.joyVec = { x: 0, y: 0 };
@@ -39,10 +40,14 @@ export class InputManager {
           return;
         }
         if (this.callbacks.isPlaying?.()) {
-          if (e.code === 'Space' || e.code === 'KeyJ') {
+          if (e.code === 'KeyE') {
             this.callbacks.onParry?.();
-          } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyK') {
+          } else if (e.code === 'Space') {
+            this.callbacks.onJump?.();
+          } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
             this.callbacks.onDash?.();
+          } else if (e.code === 'KeyF') {
+            this.callbacks.onSuper?.();
           }
         }
       }
@@ -62,7 +67,7 @@ export class InputManager {
       if (e.button === 0) {
         this.callbacks.onParry?.();
       } else if (e.button === 2) {
-        this.callbacks.onDash?.();
+        this.callbacks.onSuper?.();
       }
     };
 
@@ -70,10 +75,8 @@ export class InputManager {
       if (this.callbacks.isPlaying?.()) e.preventDefault();
     };
 
-    // Virtual Joystick Touch Handlers (tracked by touch.identifier)
     this._onJoyStart = (e) => {
-      if (!this.callbacks.isPlaying?.()) return;
-      if (this.joyTouchId !== null) return;
+      if (!this.callbacks.isPlaying?.() || this.joyTouchId !== null) return;
       const t = e.changedTouches[0];
       if (!t) return;
       e.preventDefault();
@@ -99,7 +102,7 @@ export class InputManager {
           e.preventDefault();
           const dx = t.clientX - this.joyOrigin.x;
           const dy = t.clientY - this.joyOrigin.y;
-          const maxR = 48;
+          const maxR = 46;
           const dist = Math.hypot(dx, dy);
           if (dist < 10) {
             this.joyVec.x = 0;
@@ -136,16 +139,17 @@ export class InputManager {
       }
     };
 
-    this._onParryTouch = (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (this.callbacks.isPlaying?.()) this.callbacks.onParry?.();
-    };
-
-    this._onDashTouch = (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (this.callbacks.isPlaying?.()) this.callbacks.onDash?.();
+    const bindActionBtn = (el, fn) => {
+      if (!el) return;
+      el.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (this.callbacks.isPlaying?.()) fn?.();
+      }, { passive: false });
+      el.addEventListener('mousedown', (e) => {
+        e.stopPropagation();
+        if (this.callbacks.isPlaying?.()) fn?.();
+      });
     };
 
     window.addEventListener('keydown', this._onKeyDown, { passive: false });
@@ -153,23 +157,15 @@ export class InputManager {
     this.canvas.addEventListener('mousedown', this._onMouseDown);
     window.addEventListener('contextmenu', this._onContextMenu);
 
-    const { joyZone, btnParry, btnDash } = this.touchUI;
-    joyZone.addEventListener('touchstart', this._onJoyStart, { passive: false });
+    this.touchUI.joyZone.addEventListener('touchstart', this._onJoyStart, { passive: false });
     window.addEventListener('touchmove', this._onJoyMove, { passive: false });
     window.addEventListener('touchend', this._onJoyEnd);
     window.addEventListener('touchcancel', this._onJoyEnd);
 
-    btnParry.addEventListener('touchstart', this._onParryTouch, { passive: false });
-    btnParry.addEventListener('mousedown', (e) => {
-      e.stopPropagation();
-      if (this.callbacks.isPlaying?.()) this.callbacks.onParry?.();
-    });
-
-    btnDash.addEventListener('touchstart', this._onDashTouch, { passive: false });
-    btnDash.addEventListener('mousedown', (e) => {
-      e.stopPropagation();
-      if (this.callbacks.isPlaying?.()) this.callbacks.onDash?.();
-    });
+    bindActionBtn(this.touchUI.btnParry, this.callbacks.onParry);
+    bindActionBtn(this.touchUI.btnJump, this.callbacks.onJump);
+    bindActionBtn(this.touchUI.btnDash, this.callbacks.onDash);
+    bindActionBtn(this.touchUI.btnSuper, this.callbacks.onSuper);
   }
 
   toggleTouchOverlay() {
